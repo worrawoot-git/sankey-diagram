@@ -241,13 +241,16 @@
         <div class="section">
             <div class="section-title">📤 อัพโหลดไฟล์ Excel (ตัวเลือก)</div>
             <div class="upload-section">
-                <div class="file-input-wrapper">
-                    <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="handleFileUpload(event)">
-                    <label for="excelFile" class="file-input-label">
-                        📁 เลือกไฟล์ Excel
-                    </label>
+                <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                    <div class="file-input-wrapper">
+                        <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="handleFileUpload(event)">
+                        <label for="excelFile" class="file-input-label">
+                            📁 เลือกไฟล์ Excel
+                        </label>
+                    </div>
+                    <button class="btn-generate" onclick="generateSankey()" style="margin: 0;">📊 สร้างกราฟ</button>
+                    <span class="file-name" id="fileName"></span>
                 </div>
-                <span class="file-name" id="fileName"></span>
                 <p style="margin-top: 10px; color: #666; font-size: 14px;">
                     * ไฟล์ Excel ควรมีคอลัมน์: Level, Source, Target, Value
                 </p>
@@ -440,10 +443,17 @@
                     source: sourceIndices,
                     target: targetIndices,
                     value: values,
+                    label: values.map(v => v.toString()),
                     color: values.map((v, i) => {
                         const sourceColor = colors[sourceIndices[i]];
                         return sourceColor.replace('rgb', 'rgba').replace(')', ', 0.4)');
-                    })
+                    }),
+                    customdata: values.map((v, i) => ({
+                        value: v,
+                        source: nodeNames[sourceIndices[i]],
+                        target: nodeNames[targetIndices[i]]
+                    })),
+                    hovertemplate: '%{customdata.source} → %{customdata.target}<br>ค่า: %{customdata.value}<extra></extra>'
                 }
             }];
             
@@ -468,7 +478,40 @@
                 displaylogo: false
             };
             
-            Plotly.newPlot('sankeyChart', sankeyData, layout, config);
+            Plotly.newPlot('sankeyChart', sankeyData, layout, config).then(function(gd) {
+                // Add value labels on links after the plot is created
+                const annotations = [];
+                
+                // Calculate positions for labels
+                data.forEach((d, i) => {
+                    const sourceIdx = sourceIndices[i];
+                    const targetIdx = targetIndices[i];
+                    
+                    // Get node positions (this is approximate)
+                    const sourcePos = sourceIdx / nodeNames.length;
+                    const targetPos = targetIdx / nodeNames.length;
+                    
+                    annotations.push({
+                        x: 0.5, // Middle of the chart
+                        y: (sourcePos + targetPos) / 2 + (i * 0.02), // Offset to avoid overlap
+                        xref: 'paper',
+                        yref: 'paper',
+                        text: `<b>${d.value}</b>`,
+                        showarrow: false,
+                        font: {
+                            size: 12,
+                            color: '#333',
+                            family: 'Segoe UI, Tahoma, Geneva, Verdana, sans-serif'
+                        },
+                        bgcolor: 'rgba(255, 255, 255, 0.8)',
+                        bordercolor: '#999',
+                        borderwidth: 1,
+                        borderpad: 4
+                    });
+                });
+                
+                Plotly.relayout(gd, {annotations: annotations});
+            });
         }
         
         function generateColors(count) {
