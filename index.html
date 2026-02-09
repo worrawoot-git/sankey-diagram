@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>สร้างกราฟ Sankey Diagram</title>
     <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <style>
         * {
             margin: 0;
@@ -49,41 +48,6 @@
             margin-bottom: 15px;
             padding-bottom: 10px;
             border-bottom: 2px solid #667eea;
-        }
-        
-        .upload-section {
-            background: #f8f9fa;
-            padding: 20px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-        }
-        
-        .file-input-wrapper {
-            position: relative;
-            overflow: hidden;
-            display: inline-block;
-        }
-        
-        .file-input-wrapper input[type=file] {
-            position: absolute;
-            left: -9999px;
-        }
-        
-        .file-input-label {
-            background: #667eea;
-            color: white;
-            padding: 12px 25px;
-            border-radius: 8px;
-            cursor: pointer;
-            display: inline-block;
-            transition: all 0.3s;
-            font-weight: 500;
-        }
-        
-        .file-input-label:hover {
-            background: #5568d3;
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
         }
         
         .table-container {
@@ -225,37 +189,11 @@
         .delete-btn:hover {
             background: #c82333;
         }
-        
-        .file-name {
-            display: inline-block;
-            margin-left: 15px;
-            color: #666;
-            font-style: italic;
-        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>🔄 สร้างกราฟ Sankey Diagram</h1>
-        
-        <div class="section">
-            <div class="section-title">📤 อัพโหลดไฟล์ Excel (ตัวเลือก)</div>
-            <div class="upload-section">
-                <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-                    <div class="file-input-wrapper">
-                        <input type="file" id="excelFile" accept=".xlsx, .xls" onchange="handleFileUpload(event)">
-                        <label for="excelFile" class="file-input-label">
-                            📁 เลือกไฟล์ Excel
-                        </label>
-                    </div>
-                    <button class="btn-generate" onclick="generateSankey()" style="margin: 0;">📊 สร้างกราฟ</button>
-                    <span class="file-name" id="fileName"></span>
-                </div>
-                <p style="margin-top: 10px; color: #666; font-size: 14px;">
-                    * ไฟล์ Excel ควรมีคอลัมน์: Level, Source, Target, Value
-                </p>
-            </div>
-        </div>
         
         <div class="section">
             <div class="section-title">📝 กรอกข้อมูล</div>
@@ -348,38 +286,6 @@
                 row.remove();
             } else {
                 alert('ต้องมีอย่างน้อย 1 แถว');
-            }
-        }
-        
-        function handleFileUpload(event) {
-            const file = event.target.files[0];
-            if (file) {
-                document.getElementById('fileName').textContent = `ไฟล์: ${file.name}`;
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const data = new Uint8Array(e.target.result);
-                    const workbook = XLSX.read(data, {type: 'array'});
-                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                    const jsonData = XLSX.utils.sheet_to_json(firstSheet);
-                    
-                    // Clear existing rows
-                    const tableBody = document.getElementById('tableBody');
-                    tableBody.innerHTML = '';
-                    
-                    // Add data from Excel
-                    jsonData.forEach(row => {
-                        const newRow = document.createElement('tr');
-                        newRow.innerHTML = `
-                            <td><input type="text" class="level" value="${row.Level || row.level || ''}"></td>
-                            <td><input type="text" class="source" value="${row.Source || row.source || ''}"></td>
-                            <td><input type="text" class="target" value="${row.Target || row.target || ''}"></td>
-                            <td><input type="number" class="value" value="${row.Value || row.value || ''}"></td>
-                            <td><button class="delete-btn" onclick="deleteRow(this)">🗑️ ลบ</button></td>
-                        `;
-                        tableBody.appendChild(newRow);
-                    });
-                };
-                reader.readAsArrayBuffer(file);
             }
         }
         
@@ -564,14 +470,38 @@
             
             Plotly.toImage(chartDiv, {
                 format: 'png',
-                width: 1200,
+                width: 1400,
                 height: 800,
                 scale: 2
             }).then(function(url) {
-                const link = document.createElement('a');
-                link.download = 'sankey_diagram.png';
-                link.href = url;
-                link.click();
+                // Create a canvas to add white background
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 1400;
+                    canvas.height = 800;
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Fill white background
+                    ctx.fillStyle = 'white';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                    
+                    // Draw the chart image
+                    ctx.drawImage(img, 0, 0);
+                    
+                    // Download the image
+                    canvas.toBlob(function(blob) {
+                        const link = document.createElement('a');
+                        link.download = 'sankey_diagram.png';
+                        link.href = URL.createObjectURL(blob);
+                        link.click();
+                        URL.revokeObjectURL(link.href);
+                    });
+                };
+                img.src = url;
+            }).catch(function(err) {
+                console.error('Export error:', err);
+                alert('เกิดข้อผิดพลาดในการส่งออกรูปภาพ');
             });
         }
         
@@ -603,8 +533,6 @@
                 `;
                 
                 document.getElementById('sankeyChart').innerHTML = '';
-                document.getElementById('excelFile').value = '';
-                document.getElementById('fileName').textContent = '';
             }
         }
     </script>
